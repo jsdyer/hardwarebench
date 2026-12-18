@@ -1,93 +1,131 @@
-"""Exercise the built starter at a project subpath in Chromium."""
+"""Visit a project-path build in Chromium with no network dependencies."""
+import os
+import shutil
+import tempfile
+import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import shutil
-import tempfile
-import sys
-import threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from build import build
 
 
-class QuietHandler(SimpleHTTPRequestHandler):
+class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
 
-def main():
-    screenshots = ROOT / "browser-checks"
-    screenshots.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory() as temporary:
-        shutil.copytree(ROOT / "dist", Path(temporary) / "example-tool")
-        example = Path(temporary) / "preset-fixture"
-        example.mkdir()
-        shutil.copytree(ROOT / "web", example / "web")
-        shutil.copytree(ROOT / "examples/common-pages", example / "common-pages")
-        for name in ("tool.json", "README.md"):
-            shutil.copyfile(ROOT / name, example / name)
-        build(example)
-        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=temporary))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+def capture(page, path):
+    """Retry only the transient compositor failure seen on headless Chromium."""
+    for attempt in range(3):
         try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch()
-                page = browser.new_page(viewport={"width": 1280, "height": 1000})
-                errors = []
-                page.on("pageerror", lambda error: errors.append(str(error)))
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").input_value() == "Halifax\nLangley\nHalifax\nVancouver"
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert "1 duplicate removed" in page.locator("#status").inner_text()
-                page.locator("#input").fill('<img src=x onerror="alert(1)">\n<img src=x onerror="alert(1)">')
-                assert page.locator("#output").input_value() == '<img src=x onerror="alert(1)">'
-                assert page.locator("img").count() == 0
-                page.locator("#clear").click()
-                assert page.locator("#output").input_value() == ""
-                assert "Paste one item per line" in page.locator("#status").inner_text()
-                page.locator("#sample").click()
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
-                page.set_viewport_size({"width": 390, "height": 844})
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").bounding_box()["y"] < 844
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-                page.screenshot(path=str(screenshots / "mobile.png"), full_page=True)
-                page.goto(f"http://127.0.0.1:{server.server_port}/preset-fixture/dist/remove-duplicate-cities/")
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.locator("#input").fill("Surrey\nSurrey\nOttawa")
-                assert page.locator("#output").input_value() == "Surrey\nOttawa"
-                page.get_by_role("button", name="Restore example").click()
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                for mode in ("light", "dark"):
-                    page.emulate_media(color_scheme=mode)
-                    for theme in ("forest", "clay", "orchid", "lagoon", "cobalt"):
-                        ratios = page.evaluate("""theme => {
-                          document.documentElement.dataset.theme = theme;
-                          function luminance(rgb) {
-                            const values = rgb.match(/[0-9]+/g).slice(0,3).map(n => n/255)
-                              .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
-                            return .2126*values[0]+.7152*values[1]+.0722*values[2];
-                          }
-                          return [['body','body'],['#status','section'],['#input','#input'],['#sample','#sample']]
-                            .map(([fg,bg]) => {
-                              const a=luminance(getComputedStyle(document.querySelector(fg)).color);
-                              const b=luminance(getComputedStyle(document.querySelector(bg)).backgroundColor);
-                              return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-                            });
-                        }""", theme)
-                        assert min(ratios) >= 4.5, (theme, mode, ratios)
-                assert not errors, errors
+            page.screenshot(path=str(path), full_page=attempt < 2, animations="disabled")
+            return
+        except Error as error:
+            if "Page.captureScreenshot" not in str(error) or "Unable to capture screenshot" not in str(error) or attempt == 2:
+                raise
+            page.wait_for_timeout(250 * (attempt + 1))
+
+
+def main():
+    checks = ROOT/'browser-checks'
+    checks.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory() as root:
+        shutil.copytree(ROOT/'dist', Path(root)/'hardwarebench')
+        handler = partial(Quiet, directory=root)
+        with ThreadingHTTPServer(('127.0.0.1', 0), handler) as http:
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+                url = f'http://127.0.0.1:{http.server_port}/hardwarebench/'
+                for w in (1280, 768, 390, 320):
+                    p = browser.new_page(viewport={'width':w,'height':900})
+                    p.set_default_timeout(3500)
+                    p.route('**/assets/tool-metrics.js', lambda r:r.fulfill(body='',content_type='text/javascript'))
+                    errors = []
+                    p.on('pageerror',lambda e: errors.append(str(e)))
+                    p.goto(url)
+                    def fit():
+                        assert p.evaluate('document.documentElement.scrollWidth <= innerWidth'), w
+                    assert '50% more jobs per hour' in p.inner_text('#summary')
+                    assert '20% fewer jobs per watt-hour' in p.inner_text('#summary')
+                    assert '120 W' in p.inner_text('#threshold')
+                    assert p.locator('#own').bounding_box()['y'] < 610
+                    fit()
+                    capture(p, checks/f'render-{w}.png')
+                    p.locator('#power').evaluate("(x) => {x.value=120; x.dispatchEvent(new Event('input'))}")
+                    assert 'same efficiency' in p.inner_text('#summary')
+                    p.click('#restore')
+                    assert '20% fewer' in p.inner_text('#summary')
+                    p.click('#example-threads')
+                    assert 'Different settings' in p.inner_text('#summary')
+                    assert not p.is_visible('#energy') and not p.is_visible('#download')
+                    assert not p.inner_text('#perWh')
+                    p.click('#example-encode')
+                    assert '20% more jobs per watt-hour' in p.inner_text('#summary')
+                    assert p.url.endswith('#example=encode')
+                    p.reload()
+                    assert 'H.264' in p.inner_text('#result-title')
+                    p.click('#own')
+                    assert not p.is_visible('#energy')
+                    fit()
+                    # Local CSV, seconds-only eligibility, power gating and a downloaded report.
+                    a = ROOT / 'web/template.csv'
+                    p.set_input_files('#file-a',a)
+                    p.set_input_files('#file-b',a)
+                    p.wait_for_function("document.querySelector('#status-b').textContent.includes('1 result')")
+                    p.check('#matched')
+                    assert 'same throughput' in p.inner_text('#summary')
+                    assert not p.is_visible('#energy')
+                    p.fill('#watts-a','80')
+                    p.fill('#watts-b','120')
+                    assert not p.is_visible('#energy')
+                    p.check('#measured')
+                    assert '33.33% fewer' in p.inner_text('#summary')
+                    p.fill('#watts-b','0')
+                    assert not p.is_visible('#energy')
+                    p.fill('#watts-b','120')
+                    with p.expect_download() as event:
+                        p.click('#download')
+                    import json
+                    report = json.loads(Path(event.value.path()).read_text())
+                    assert report['comparison']['energy']['joules'] == [960,1440]
+                    assert report['example'] is None and report['watts'] == [80,120]
+                    fit()
+                    capture(p, checks/f'files-{w}.png')
+                    # An invalid replacement must remove every stale result.
+                    p.set_input_files('#file-b',dict(name='bad.csv', mimeType='text/csv',buffer=b'abcd'))
+                    p.wait_for_function("document.querySelector('#status-b').textContent.includes('Unable to load')")
+                    assert not p.is_visible('#charts') and not p.is_visible('#download')
+                    # Real schema, literal rendering of hostile labels and multi-command switching.
+                    command = '<img src=x onerror="bad()"> secret123'+'x'*300
+                    data = {'results': [dict(command=cmd,times=[6,8],exit_codes=[0,0]) for cmd in [command,'other']]}
+                    upload = dict(name='private.json',mimeType='application/json',buffer=json.dumps(data).encode())
+                    seen = []
+                    p.on('request', lambda request: seen.append(request.url))
+                    for side in ['a','b']:
+                        p.set_input_files('#file-'+side,upload)
+                        p.wait_for_function(f"document.querySelector('#status-{side}').textContent.includes('2 results')")
+                    p.check('#matched')
+                    assert command in p.inner_text('#raw') and p.locator('#raw img').count() == 0
+                    assert 'secret123' not in p.url and not seen
+                    assert p.evaluate('localStorage.length + sessionStorage.length') == 0
+                    fit()
+                    p.select_option('#job-b','1')
+                    assert not p.is_checked('#matched') and not p.is_visible('#charts')
+                    assert 'Different workloads' in p.inner_text('#summary')
+                    p.click('#clear')
+                    assert 'secret123' not in p.inner_text('body')
+                    p.click('#example-render')
+                    p.emulate_media(media='print')
+                    assert p.is_visible('#energy') and not p.is_visible('#own')
+                    assert not errors, errors
+                    p.close()
+                    print('Passed Hardware Bench',w)
                 browser.close()
-            print("Browser checks passed: project subpath, sample, clear, safe text and mobile layout")
-        finally:
-            server.shutdown()
+            http.shutdown()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

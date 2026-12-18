@@ -1,40 +1,133 @@
 <!doctype html>
-<html lang="en-CA" data-theme="forest">
+<html lang="en-CA" data-theme="cobalt">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="{{DESCRIPTION}}">
-  <title>{{TITLE}} · CoolCode</title>
+  <meta name="referrer" content="no-referrer">
+  <title>Compare Hyperfine benchmarks and performance per watt · CoolCode</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
   {{VISIT_COUNTER}}
 </head>
 <body data-tool-id="{{TOOL_ID}}">
-  <a class="skip" href="#main">Skip to content</a>
-  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions ↗</a></header>
-  <main id="main">
-    <h1>{{TITLE}}</h1>
-    <p class="intro">{{DESCRIPTION}}</p>
-    {{COMMITMENTS}}
-    <section aria-labelledby="example-title">
-      <h2 id="example-title">Remove duplicate lines</h2>
-      <p>Edit the city names or paste your own list, one item per line. The first copy of each line keeps its place.</p>
-      <p id="status" role="status" aria-live="polite">3 unique lines. 1 duplicate removed.</p>
-      <div class="panels">
-        <div><label for="input">Original lines</label><textarea id="input" rows="5" maxlength="100000" spellcheck="false" placeholder="Paste one item per line">Halifax
-Langley
-Halifax
-Vancouver</textarea></div>
-        <div><label for="output">Cleaned lines</label><textarea id="output" rows="5" readonly spellcheck="false">Halifax
-Langley
-Vancouver</textarea></div>
+<a class="skip" href="#bench">Skip to comparison</a>
+<header><a href="https://coolcode.ca/">← CoolCode.ca</a>
+  <nav aria-label="On this page"><a href="#bench">Compare</a><a href="#sources">Formats &amp; method</a></nav>
+</header>
+<main>
+  <div class="mast">
+    <div><h1>{{TITLE}}</h1>
+      <p>{{DESCRIPTION}}</p>
+      {{COMMITMENTS}}
+    </div>
+    <svg class="board" viewBox="0 0 280 120" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <defs>
+        <g id="wires"><path d="M0 0h9l11 11h45l8 8h28M12 22h48l7 7h34M40 48l9-9h52M14 71h23l22-22h42"/>
+          <g fill="#152634"><circle cx="0" r="3"/><circle cx="12" cy="22" r="3"/><circle cx="40" cy="48" r="3"/><circle cx="14" cy="71" r="3"/></g></g>
+        <path id="pins" d="M-22-49v11m11-11v11M0-49v11m11-11v11m11-11v11" stroke-width="5"/>
+      </defs>
+      <use href="#wires" x="6" y="25"/><use href="#wires" transform="translate(274 95) rotate(180)"/>
+      <g transform="translate(140 60)">
+        <use href="#pins"/><use href="#pins" transform="rotate(90)"/><use href="#pins" transform="rotate(180)"/><use href="#pins" transform="rotate(270)"/>
+        <rect x="-38" y="-38" width="76" height="76" rx="5" fill="#142e3b" stroke-width="3"/>
+        <rect x="-29" y="-29" width="58" height="58" fill="#0d1824" stroke="#477982"/>
+        <path stroke="#7fdcff" stroke-width="8" d="M-15 18V-1M0 18V-10"/>
+        <path stroke="#b7fa80" stroke-width="8" d="M15 18V-20"/>
+        <circle cx="-21" cy="-21" r="2" fill="#7fdcff" stroke="none"/>
+      </g>
+    </svg>
+  </div>
+  <noscript>Enable JavaScript to read files locally. In the fictional render, 12 seconds at 80 W takes 960 J. Eight seconds at 150 W takes 1,200 J.</noscript>
+  <div id="bench">
+    <div class="top">
+      <div id="examples" role="group" aria-label="Fictional examples"><b>Try</b></div>
+      <button id="own" type="button">Compare my files ↓</button>
+    </div>
+    <section id="uploads" hidden aria-labelledby="file-title">
+      <div class="line">
+        <h2 id="file-title" tabindex="-1">Load one file per machine</h2>
+        <button id="clear" type="button">Clear files</button>
       </div>
-      <div class="actions"><button id="sample" type="button">Restore example</button><button id="clear" type="button">Clear</button><button id="copy" type="button" hidden>Copy result</button></div>
-      <noscript><p>This tool needs JavaScript to process your text. The source is available above.</p></noscript>
+      <p>Choose <a href="#sources">Hyperfine JSON or timing CSV</a> up to <span id="limit"></span> each. Files stay in this tab. Commands are read as text and never executed. Switching to an example clears both files.</p>
+      <div class="pair">
+        <fieldset id="side-a">
+          <legend>Machine A</legend>
+          <label>Baseline file<input type="file" accept=".json,.csv" id="file-a"></label>
+          <p class="status" id="status-a" role="status"></p>
+          <label>Job<select id="job-a" disabled></select></label>
+          <label>Mean wall power in watts (optional)<input id="watts-a" inputmode="decimal" type="number" min="0" step="any" placeholder="W"></label>
+        </fieldset>
+        <fieldset id="side-b">
+          <legend>Machine B</legend>
+          <label>Comparison file<input type="file" accept=".json,.csv" id="file-b"></label>
+          <p class="status" id="status-b" role="status"></p>
+          <label>Job<select id="job-b" disabled></select></label>
+          <label>Mean wall power in watts (optional)<input id="watts-b" inputmode="decimal" type="number" min="0" step="any" placeholder="W"></label>
+        </fieldset>
+      </div>
+      <label class="consent"><input type="checkbox" id="matched">I checked the actual commands, inputs, versions, threads, cache state and power settings. Both machines did the same work under comparable conditions.</label>
+      <label class="consent"><input type="checkbox" id="measured">Both readings are measured average whole-system wall watts over these timed runs. I excluded idle gaps and warm-ups.</label>
+      <a class="jump" href="#results">See comparison ↓</a>
     </section>
-    <!-- common-use-links -->
-    <aside aria-label="Privacy"><strong>Stays on your device.</strong> The browser processes your text in this tab. Reloading clears it.</aside>
-  </main>
-  <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
-</body>
-</html>
+    <section id="results" aria-labelledby="result-title">
+      <div class="line">
+        <h2 id="result-title">Comparison</h2>
+        <strong id="mode"></strong>
+      </div>
+      <h3 id="summary" aria-live="polite"></h3>
+      <div id="charts" class="pair" hidden>
+        <section>
+          <h4>Jobs per hour</h4>
+          <div id="speed"></div>
+        </section>
+        <section id="energy">
+          <h4>Jobs per watt-hour</h4>
+          <div id="perWh"></div>
+        </section>
+        <p id="missing"></p>
+      </div>
+      <p id="explain"></p>
+      <div id="tune" hidden>
+        <label for="power">Try a different draw for B</label>
+        <input type="range" id="power" min="1" max="240" step="1">
+        <output for="power" id="draw"></output>
+        <button id="restore" type="button">Reset</button>
+        <span id="threshold"></span>
+      </div>
+      <div id="raw" class="pair"></div>
+      <div class="line"><p id="precision"></p><button id="download" type="button">Save results · JSON</button></div>
+    </section>
+  </div>
+  <section id="sources">
+    <h2>Formats &amp; method</h2>
+    <h3>Bring a real benchmark</h3>
+    <p>Run the same job on both systems. Keep the source files, software versions, worker count, warm-ups and power profile comparable. Use meaningful work that lasts long enough for a meter to sample reliably. Check that both outputs agree.</p>
+    <p>For example, with Python and <a href="https://github.com/sharkdp/hyperfine">Hyperfine</a> installed, time a local ZIP archive integrity check on each machine. Use the same test file and retain a separate JSON export from each.</p>
+    <pre><code>hyperfine --warmup 1 --runs 5 --export-json timing.json 'python3 -m zipfile -t fixture.zip'</code></pre>
+    <details>
+      <summary>Supported exports &amp; CSV template</summary>
+      <p>Hyperfine JSON needs raw seconds and a zero exit code for every run. See the <a href="https://github.com/sharkdp/hyperfine/blob/v1.19.0/src/benchmark/benchmark_result.rs">v1 time fields</a> and <a href="https://github.com/sharkdp/hyperfine/blob/v2.0.0/tests/snapshots/integration_tests__json_export_basic.snap">v2 measurement example</a>. For v2 we use wall-clock seconds and match the recorded Hyperfine version, parameters and explicit environment overrides. Override values stay out of the report. v1 may store a display alias in place of the command, so avoid custom command names.</p>
+      <p>Or <a href="./template.csv" download>download the timing CSV template</a>. Save one UTF-8 file per machine. Use the exact header below. Each line represents one successful run. Repeat the workload and settings to group runs. Put fields containing commas in double quotes.</p>
+      <pre><code>workload,settings,seconds
+Frame 42,"1080p, 8 threads",11.9
+Frame 42,"1080p, 8 threads",12.2</code></pre>
+      <p id="limits"></p>
+    </details>
+    <details>
+      <summary>What counts as faster or more efficient?</summary>
+      <p>One job is one complete timed invocation. Divide 3,600 by mean elapsed seconds for jobs per hour at a steady pace. This assumes no pauses between jobs. Shorter times mean higher throughput. Compare B with A by dividing their rates, subtracting one and multiplying by 100.</p>
+      <p>Multiply mean seconds by average active watts from the wall for joules per job. Use a time-weighted mean over the same runs. Divide 3,600 by joules per job for jobs per watt-hour, equivalent to jobs per hour per watt. Higher is better. Both bar charts start at zero and scale to their own larger value.</p>
+      <p>Use the same meter boundary for both machines. CPU package readings, peak ratings and TDP do not describe average system draw. Power readings and test conditions are self-reported. The examples are fictional and make no claims about specific products.</p>
+    </details>
+    <details>
+      <summary>Privacy &amp; saved results</summary>
+      <p>The comparison runs in memory. CoolCode’s page counter receives no file contents or readings. Only built-in example IDs go in links. Saving the JSON report writes a local file with the timings, workload labels or commands, settings and results. Check commands for sensitive arguments before sharing it.</p>
+    </details>
+    <p>More hardware tools <a href="https://coolcode.ca/rack-recipes/">Rack Recipes</a> · <a href="https://coolcode.ca/circuitbench/">Circuit Bench</a></p>
+  </section>
+  <!-- common-use-links -->
+</main>
+<footer><span>By Jeffrey Dyer · <a href="{{SOURCE_URL}}">Code and instructions</a></span>{{ISSUE_LINK}}</footer>
+</body></html>
