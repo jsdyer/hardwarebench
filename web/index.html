@@ -18,16 +18,25 @@
 </header>
 <main>
   <div class="mast">
-    <div><h1>{{TITLE}}</h1>
+    <div class="lead"><div class="eyebrow">Performance lab</div><h1>{{TITLE}}</h1>
       <p>{{DESCRIPTION}}</p>
       {{COMMITMENTS}}
     </div>
-    <svg class="board" viewBox="0 0 280 120" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <svg class="board" viewBox="0 0 374 184" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <defs>
         <g id="wires"><path d="M0 0h9l11 11h45l8 8h28M12 22h48l7 7h34M40 48l9-9h52M14 71h23l22-22h42"/>
           <g fill="#152634"><circle cx="0" r="3"/><circle cx="12" cy="22" r="3"/><circle cx="40" cy="48" r="3"/><circle cx="14" cy="71" r="3"/></g></g>
         <path id="pins" d="M-22-49v11m11-11v11M0-49v11m11-11v11m11-11v11" stroke-width="5"/>
       </defs>
+      <defs>
+        <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#264d65"/><stop offset="1" stop-color="#0b192f"/></linearGradient>
+        <linearGradient id="ring" x2="1" y2=".3"><stop stop-color="#70d8ff"/><stop offset=".52" stop-color="#9887ff"/><stop offset="1" stop-color="#bcff7a"/></linearGradient>
+        <path id="blade" fill="#6378a5" stroke="none" d="M0 0 Q-5-13 6-15 L10-10Q2-9 0 0"/>
+        <g id="fan"><circle r="19" fill="#091327" stroke="url(#ring)" stroke-width="3.3"/>
+          <use href="#blade"/><use href="#blade" transform="rotate(60)"/><use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(180)"/><use href="#blade" transform="rotate(240)"/><use href="#blade" transform="rotate(300)"/>
+          <circle r="5" fill="#92d9e8" stroke="#0d1a34"/></g>
+      </defs>
+      <g opacity=".85" transform="translate(4 30) scale(.82)">
       <use href="#wires" x="6" y="25"/><use href="#wires" transform="translate(274 95) rotate(180)"/>
       <g transform="translate(140 60)">
         <use href="#pins"/><use href="#pins" transform="rotate(90)"/><use href="#pins" transform="rotate(180)"/><use href="#pins" transform="rotate(270)"/>
@@ -36,6 +45,34 @@
         <path stroke="#7fdcff" stroke-width="8" d="M-15 18V-1M0 18V-10"/>
         <path stroke="#b7fa80" stroke-width="8" d="M15 18V-20"/>
         <circle cx="-21" cy="-21" r="2" fill="#7fdcff" stroke="none"/>
+      </g>
+      </g>
+      <g stroke="#0b1426" stroke-linejoin="round">
+        <path d="M155 138L293 180 371 146 240 110Z" stroke="none" fill="#040a16" opacity=".8"/>
+        <path d="M166 21L225 3 354 27 296 49Z" fill="#6793ad"/>
+        <path d="M177 20L226 6 323 24 280 39Z" fill="#233d54"/>
+        <path d="M199 20L289 36M209 17L299 33M219 14L309 30" stroke="#4f7794"/>
+        <g transform="matrix(1 .215 0 1 166 21)">
+          <rect width="130" height="124" rx="3" fill="#34516e"/>
+          <rect x="7" y="7" width="116" height="110" rx="3" fill="url(#glass)"/>
+          <rect x="15" y="17" width="88" height="69" fill="#142438"/>
+          <use href="#fan" transform="translate(44 43) scale(1.04)"/>
+          <path d="M77 22V60M85 22V60M93 22V60" stroke="url(#ring)" stroke-width="5"/>
+          <path d="M90 21V58" stroke="#b4fbba" stroke-width="3"/>
+          <rect x="11" y="67" width="97" height="17" rx="2" fill="#435374"/>
+          <path d="M18 75H78" stroke="#9db3ff" stroke-width="4"/>
+          <rect x="12" y="91" width="105" height="21" fill="#26334f"/>
+          <path d="M19 99H47M19 104H43" stroke="#7295af"/>
+          <path d="M33 8H56L115 110H92Z" fill="#b6ecff" opacity=".09" stroke="none"/>
+          <path d="M4 4H124" stroke="#9ad7ef"/>
+        </g>
+        <g transform="matrix(1 -.38 0 1 296 49)">
+          <rect width="58" height="124" rx="2" fill="#142339"/>
+          <path d="M5 6H53" stroke="#90e4f0"/><circle cx="41" cy="12" r="2" stroke="#bdff9a"/>
+          <use href="#fan" transform="translate(29 40) scale(1.08)"/>
+          <use href="#fan" transform="translate(29 90) scale(1.08)"/>
+          <path d="M7 120H52" stroke="url(#ring)" stroke-width="2"/>
+        </g>
       </g>
     </svg>
   </div>
@@ -96,6 +133,12 @@
         <button id="restore" type="button">Reset</button>
         <span id="threshold"></span>
       </div>
+      <section id="batch" hidden aria-labelledby="batch-title">
+        <div><h4 id="batch-title">Run a batch</h4><label for="jobs">Jobs in sequence</label>
+          <input id="jobs" type="number" min="1" max="1000000" value="100" step="1" inputmode="numeric"></div>
+        <div id="totals" role="status" aria-atomic="true"></div>
+        <p>Estimate at the same mean time per job, with no idle gaps. Energy appears when both wall power values are available.</p>
+      </section>
       <div id="raw" class="pair"></div>
       <div class="line"><p id="precision"></p><button id="download" type="button">Save results · JSON</button></div>
     </section>

@@ -1,4 +1,4 @@
-import {illustration, parseFile, compare, positive} from './model.mjs';
+import {illustration, parseFile, compare, positive, projectBatch} from './model.mjs';
 import {examples, limits} from './config.mjs';
 
 const $ = id => document.getElementById(id);
@@ -101,6 +101,8 @@ function render() {
   renderRaw('a',a,energy?.joules[0],options.wattsA);
   renderRaw('b',b,energy?.joules[1],options.wattsB);
   report = undefined;
+  $('batch').hidden = Boolean(reason);
+  $('totals').replaceChildren();
   if (reason) return;
 
   bars('speed',[a.rate,b.rate]);
@@ -130,7 +132,29 @@ function render() {
     a,b,comparison,
     watts:energy ? [options.wattsA,options.wattsB] : null
   };
+  drawBatch();
 }
+
+const duration = seconds => seconds < 60 ? number(seconds) + ' s' :
+  seconds < 3600 ? number(seconds / 60) + ' min' : number(seconds / 3600) + ' h';
+function drawBatch() {
+  if (!report) return;
+  const out = $('totals'), input = $('jobs');
+  const batch = projectBatch(input.valueAsNumber, [report.a, report.b], report.comparison.energy?.joules);
+  out.replaceChildren();
+  input.setAttribute('aria-invalid',String(!batch));
+  if (!batch) {
+    out.textContent = input.validity.valid && input.value ? 'Total outside the supported range.' : 'Enter a whole number from 1 to 1,000,000.';
+    return;
+  }
+  batch.forEach(({seconds, wh}, i) => {
+    const row = node('div','');
+    row.append(node('b', i ? 'B' : 'A'), node('span',duration(seconds)));
+    if (wh != null) row.append(node('span',number(wh)+' Wh'));
+    out.append(row);
+  });
+}
+$('jobs').addEventListener('input',drawBatch);
 
 function clearChecks() {
   $('matched').checked = false;

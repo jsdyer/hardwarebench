@@ -119,3 +119,11 @@ test('unsupported JSON and failed or partial jobs never enter an average', () =>
     assert.throws(() => parseFile(text));
   }
 });
+
+import {projectBatch} from '../web/model.mjs';
+test('sequential jobs scale the mean time and only confirmed energy', () => {
+  const machines = [{seconds:12},{seconds:8}];
+  assert.deepEqual(projectBatch(30,machines,[960,1200]),[{seconds:360,wh:8},{seconds:240,wh:10}]);
+  assert.equal(projectBatch(30,machines)[1].wh,null);
+  for (const n of [0,1.2,1000001,NaN]) assert.equal(projectBatch(n,machines),null);
+});

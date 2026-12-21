@@ -129,3 +129,13 @@ export function compare(a,b,{confirmed, measured, wattsA, wattsB} = {}) {
     return {...result, powerError:true};
   return {...result, energy:{joules,efficiency,efficiencyRatio,breakEven}};
 }
+
+// Sequential execution only. Preserve the existing power confirmation boundary.
+export function projectBatch(count, machines, joules) {
+  if (!Number.isInteger(count) || count < 1 || count > 1e6) return null;
+  const rows = machines.map((m,i) => ({
+    seconds: count * m.seconds,
+    wh: joules ? joules[i] / 3600 * count : null
+  }));
+  return rows.every(r => positive(r.seconds) && (!joules || positive(r.wh))) ? rows : null;
+}

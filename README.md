@@ -6,6 +6,8 @@
 Try the fictional render. Machine B completes a frame in 8 seconds at 150 W and machine A takes 12 seconds at 80 W. B delivers 50% more frames per hour but 20% fewer per watt-hour. Move B to 120 W to tie on energy. Choose Thread mismatch to see why the comparison stops. With your own files, check that both jobs did the same work and supply measured wall power only if available.
 <!-- /coolcode:guide -->
 
+Use **Run a batch** to project how long 1 to 1,000,000 sequential jobs would take at each measured mean. The estimate multiplies seconds per job by the number of jobs, assumes no gaps, and only shows watt-hours when energy per job is available. The batch size stays in this tab and the JSON export still describes the underlying benchmark.
+
 [Render example](https://coolcode.ca/hardwarebench/#example=render) · [Encode example](https://coolcode.ca/hardwarebench/#example=encode) · [Mismatched thread counts](https://coolcode.ca/hardwarebench/#example=threads)
 
 ## Bring two exports
